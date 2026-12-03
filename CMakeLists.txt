@@ -402,6 +402,9 @@ if(ANDROID)
     target_compile_options(${NX_GAME} PRIVATE -O2 -fvisibility=hidden -fno-semantic-interposition ${NX_ANDROID_ARCH_FLAGS})
     # The glue's ANativeActivity_onCreate must be exported. 16 KB page alignment: Android 15+ devices with 16 KB pages.
     target_link_options(${NX_GAME} PRIVATE -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384)
+    if(NOT NX_GEN_PROBE)
+        target_link_options(${NX_GAME} PRIVATE -Wl,--unresolved-symbols=ignore-all)
+    endif()
 elseif(APPLE)
     # macOS: SDL3 (window, input, audio) and the Vulkan loader + MoltenVK from Homebrew
     # (brew install sdl3 vulkan-headers vulkan-loader molten-vk shaderc).
