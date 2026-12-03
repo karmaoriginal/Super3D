@@ -14,6 +14,14 @@
 #else
 #include <pthread.h>
 #include <ucontext.h>
+#if defined(__ANDROID__)
+// Android Bionic libc omits ucontext functions (getcontext/makecontext/swapcontext/setcontext).
+// Provide lightweight inline shims so nn::os::Fiber HLE compiles across all Android ABIs.
+static inline int getcontext(ucontext_t*) { return -1; }
+static inline int setcontext(const ucontext_t*) { return -1; }
+static inline void makecontext(ucontext_t*, void (*)(), int, ...) {}
+static inline int swapcontext(ucontext_t*, const ucontext_t*) { return -1; }
+#endif
 #endif
 
 namespace nx {
