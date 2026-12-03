@@ -348,9 +348,11 @@ void GetTouchScreenState(CPU& c) {  // (TouchScreenState<N>* out)
     if (c.x[0]) {
         const int64_t s = sample.fetch_add(1, std::memory_order_relaxed);
         st<int64_t>(c.x[0], s);
-        TouchPoint tp{};
 #if (defined(__linux__) && !defined(__ANDROID__)) || defined(_WIN32)
+        TouchPoint tp{};
         if (!overlay::is_open() && !overlay::wants_keyboard()) read_touch(tp);
+#else
+        struct { bool down = false; int32_t x = 0; int32_t y = 0; } tp{};
 #endif
         if (tp.down) {
             st<int32_t>(c.x[0] + 8, 1);  // count = 1
@@ -401,9 +403,11 @@ void GetSixAxisSensorStates(CPU& c) {
     const int64_t dt_ns = (prev && now > prev && now - prev < 200'000'000ull) ? int64_t(now - prev) : 16666667;
     const float dt_s = float(double(dt_ns) / 1e9);
 
-    SixAxisState sa{};
 #if (defined(__linux__) && !defined(__ANDROID__)) || defined(_WIN32)
+    SixAxisState sa{};
     if (!overlay::is_open() && !overlay::wants_keyboard()) read_sixaxis(player, sa);
+#else
+    struct { float accel[3]{}; float gyro[3]{}; } sa{};
 #endif
     for (int i = 0; i < 3; ++i) angle[player][i] += sa.gyro[i] * dt_s;
 
