@@ -177,7 +177,7 @@ endif()
 # Without the generated code (a checkout with no game data) only the tests above are built, and the program when it
 # loads the game code from a library.
 file(GLOB NX_GEN_PROBE "${NX_GEN_DIR}/main/*.cpp")
-if(NOT NX_GEN_PROBE AND NOT NX_GAME_LIBRARY)
+if(NOT NX_GEN_PROBE AND NOT NX_GAME_LIBRARY AND NOT ANDROID)
     message(WARNING "No generated code in ${NX_GEN_DIR}/main: building the unit tests only")
     return()
 elseif(NOT NX_GEN_PROBE)
