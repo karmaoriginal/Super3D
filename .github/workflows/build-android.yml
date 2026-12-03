@@ -1,0 +1,82 @@
+name: Build Android APK (Super3D)
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: "Target CPU ABI(s)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+      profile:
+        description: "Android Optimization Profile"
+        required: true
+        default: "balanced"
+        type: choice
+        options:
+          - ultra-low-ram
+          - battery-30
+          - balanced
+          - max-perf
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build zip unzip libvulkan-dev python3-pip
+          python3 -m pip install --break-system-packages pillow
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK 28.2 & Build-Tools 35
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "VULKAN_SDK=/usr" >> "$GITHUB_ENV"
+
+      - name: Generate debug keystore
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkey -v -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build Super3D Android APK
+        run: |
+          chmod +x android/build_apk.sh
+          ./android/build_apk.sh \
+            --game super3d \
+            --abi "${{ github.event.inputs.abi || 'all' }}" \
+            --optimize "${{ github.event.inputs.profile || 'balanced' }}"
+
+      - name: Upload Super3D APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: super3d-android-${{ github.event.inputs.abi || 'all' }}-${{ github.event.inputs.profile || 'balanced' }}
+          path: private/super3d/apk/super3d.apk
+          if-no-files-found: error

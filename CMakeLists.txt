@@ -195,9 +195,18 @@ foreach(mod main sdk)
     endif()
     if(ANDROID)
         # Hidden visibility: calls between recompiled functions are direct, not through the PLT.
-        # armv8.2-a+crypto: cpu.h's AES/SHA paths need __ARM_FEATURE_AES/SHA2 (the NDK default armv8-a has neither).
+        # Support any processor ABI (arm64-v8a, armeabi-v7a, x86_64, x86) without requiring v8.2+crypto.
+        if(ANDROID_ABI STREQUAL "arm64-v8a")
+            set(NX_ANDROID_ARCH_FLAGS -march=armv8-a)
+        elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+            set(NX_ANDROID_ARCH_FLAGS -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=softfp)
+        elseif(ANDROID_ABI STREQUAL "x86_64")
+            set(NX_ANDROID_ARCH_FLAGS -msse4.2)
+        else()
+            set(NX_ANDROID_ARCH_FLAGS)
+        endif()
         target_compile_options(game_${mod} PRIVATE -O2 -fPIC -fvisibility=hidden -fno-semantic-interposition
-                               -march=armv8.2-a+crypto)
+                               ${NX_ANDROID_ARCH_FLAGS})
     elseif(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_options(game_${mod} PRIVATE -O2 -fvisibility=hidden)
         if(NX_GAME_LIBRARY)
@@ -372,15 +381,25 @@ endif()
 if(ANDROID)
     # NativeActivity app: lib<game>.so, entry android_main (android_native_app_glue).
     set(GLUE "${ANDROID_NDK}/sources/android/native_app_glue")
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        set(NX_ANDROID_ARCH_FLAGS -march=armv8-a)
+    elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+        set(NX_ANDROID_ARCH_FLAGS -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=softfp)
+    elseif(ANDROID_ABI STREQUAL "x86_64")
+        set(NX_ANDROID_ARCH_FLAGS -msse4.2)
+    else()
+        set(NX_ANDROID_ARCH_FLAGS)
+    endif()
     add_library(${NX_GAME} SHARED ${NX_RUNTIME_SOURCES} runtime/src/platform_android.cpp
         runtime/src/platform_android_input.cpp runtime/src/platform_android_audio.cpp runtime/src/memguard_android.cpp
+        runtime/src/android_opt.cpp runtime/src/nvn/nvn_gles.cpp runtime/src/overlay/android_ui.cpp
         "${GLUE}/android_native_app_glue.c")
     target_include_directories(${NX_GAME} PRIVATE runtime/include runtime/src third_party/imgui "${NX_GAME_DIR}" "${NX_VULKAN_SDK}/Include" "${GLUE}")
     # Our ANativeActivity_onCreate (platform_android.cpp) runs first, on the UI thread, then calls the glue's.
     set_source_files_properties("${GLUE}/android_native_app_glue.c" PROPERTIES
         COMPILE_DEFINITIONS "ANativeActivity_onCreate=glue_ANativeActivity_onCreate")
-    target_link_libraries(${NX_GAME} PRIVATE ${NX_GAME_MODULES} android log aaudio)
-    target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden -fno-semantic-interposition -march=armv8.2-a+crypto)
+    target_link_libraries(${NX_GAME} PRIVATE ${NX_GAME_MODULES} android log aaudio EGL GLESv3)
+    target_compile_options(${NX_GAME} PRIVATE -O2 -fvisibility=hidden -fno-semantic-interposition ${NX_ANDROID_ARCH_FLAGS})
     # The glue's ANativeActivity_onCreate must be exported. 16 KB page alignment: Android 15+ devices with 16 KB pages.
     target_link_options(${NX_GAME} PRIVATE -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384)
 elseif(APPLE)
