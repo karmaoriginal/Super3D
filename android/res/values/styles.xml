@@ -6,4 +6,12 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:windowBackground">@android:color/black</item>
     </style>
+
+    <style name="Super3DTheme" parent="Fullscreen">
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:colorPrimary">#E60012</item>
+        <item name="android:colorAccent">#FFCC00</item>
+        <item name="android:windowBackground">#0A0B10</item>
+    </style>
 </resources>
